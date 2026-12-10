@@ -1,0 +1,110 @@
+@startuml
+title Diagrama de Visão Geral — Emissão de Cupons e Comprovantes (Func. 2.4 · Padrão Factory Method)
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 11
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityDiamondBackgroundColor #FEFCE8
+skinparam ActivityDiamondBorderColor #B45309
+skinparam SwimlaneBorderColor #94A3B8
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+skinparam wrapWidth 220
+
+|Aluno|
+start
+:Seleciona vantagem categorizada
+e solicita resgate;
+
+|ResgateService|
+:Valida aluno, vantagem ativa
+e saldo disponível;
+
+if (Validação aprovada?) then ([Não])
+  |Aluno|
+  :Recebe erro HTTP 404 ou 422;
+  stop
+else ([Sim])
+  |ResgateService|
+  :Debita saldo, cria Resgate
+  (SOLICITADO) e lê CategoriaVantagem;
+  :Consulta DocumentoResgateRegistry
+  pela categoria da vantagem;
+endif
+
+|Factory Method (Creator)|
+if (Categoria registrada?) then ([Não])
+  |ResgateService|
+  :Lança RegraNegocioException (422)
+  e faz rollback da transação;
+  |Aluno|
+  :Recebe aviso de categoria
+  não suportada;
+  stop
+else ([Sim])
+  |Factory Method (Creator)|
+  :emitirDocumento() executa etapa comum:
+  gera código MOE-XXXXXXXX, vincula
+  idResgate e calcula dataValidade;
+
+  switch (CategoriaVantagem?)
+  case ( [RESTAURANTE] )
+    :CupomRestauranteCreator
+    .criarDocumento() -> **CupomRestaurante**
+    (código, %/valor desconto, uso local);
+  case ( [MENSALIDADE] )
+    :ComprovanteMensalidadeCreator
+    .criarDocumento() -> **ComprovanteMensalidade**
+    (código, benefício, nome/CPF/curso/instituição);
+  case ( [PRODUTO] )
+    :VoucherProdutoCreator
+    .criarDocumento() -> **VoucherProduto**
+    (código, produto, instruções de retirada);
+  endswitch
+
+  :Retorna **DocumentoResgate**
+  polimórfico no estado GERADO;
+endif
+
+|ResgateService|
+:Persiste DocumentoEmitido no Resgate
+e transita para AGUARDANDO_UTILIZACAO;
+:Chama EmailService
+.enviarDocumentoResgate(documento);
+
+|EmailService|
+:Obtém assunto e corpos via polimorfismo
+(gerarCorpoEmailAluno / Empresa);
+
+if (MAIL_HOST SMTP configurado?) then ([Não (modo local)])
+  :Registra e-mails completos no log
+  ([E-MAIL simulado]);
+  :Marca documento como **ENVIADO**;
+else ([Sim])
+  :Envia e-mails ao aluno e à empresa
+  via servidor SMTP;
+  if (Envio SMTP OK?) then ([Não])
+    :Registra erro no log sem desfazer
+    a transação de moedas;
+    :Marca documento como **FALHA_ENVIO**
+    (elegível para reenvio posterior);
+  else ([Sim])
+    :Marca documento como **ENVIADO**;
+  endif
+endif
+
+|Aluno|
+:Recebe cupom/comprovante/voucher
+e consulta no extrato
+(GET /api/resgates/{id}/documento);
+
+|Empresa Parceira|
+:Recebe notificação de conferência
+e visualiza código e categoria
+na aba Resgates;
+stop
+
+@enduml

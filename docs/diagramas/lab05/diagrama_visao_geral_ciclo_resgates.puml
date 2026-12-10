@@ -1,0 +1,123 @@
+@startuml
+title Diagrama de Visão Geral — Controle do Ciclo de Vida dos Resgates (Func. 2.3 · Padrão State)
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 11
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityDiamondBackgroundColor #FEFCE8
+skinparam ActivityDiamondBorderColor #B45309
+skinparam SwimlaneBorderColor #94A3B8
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+skinparam wrapWidth 230
+
+|Aluno|
+start
+:Autentica-se no sistema e
+seleciona vantagem ativa;
+:Solicita resgate
+(POST /api/alunos/{id}/
+resgatar-vantagem/{idVantagem});
+
+|Sistema (ResgateService / State)|
+:Valida autenticação, titularidade,
+vantagem ativa e saldo do aluno;
+
+if (Vantagem ativa e
+saldo >= custo?) then ([Não])
+  |Aluno|
+  :Recebe erro HTTP 404/422
+  (indisponível / saldo insuficiente);
+  stop
+else ([Sim])
+  |Sistema (ResgateService / State)|
+  :Debita saldo e grava
+  Transacao(RESGATE) (@Transactional);
+  :Cria Resgate no estado
+  **SOLICITADO**;
+  :SolicitadoState.emitirCupom()
+  aciona emissão (Func. 2.4);
+
+  if (Emissão do documento OK?) then ([Não])
+    |Sistema (ResgateService / State)|
+    :SolicitadoState.cancelar()
+    transita para **CANCELADO**;
+    :Estorna moedas ao aluno e grava
+    Transacao(ESTORNO_RESGATE);
+    |Aluno|
+    :Recebe aviso de falha
+    e estorno do saldo;
+    stop
+  else ([Sim])
+    |Sistema (ResgateService / State)|
+    :Transita para **AGUARDANDO_UTILIZACAO**
+    e envia cupom por e-mail
+    (aluno e empresa);
+  endif
+endif
+
+|Sistema (ResgateService / State)|
+switch (Evento em AGUARDANDO_UTILIZACAO?)
+case ( [Cancelamento] )
+  |Aluno|
+  :Aluno (ou Empresa) solicita
+  PATCH .../resgates/{idResgate}/cancelar;
+  |Sistema (ResgateService / State)|
+  :EstadoResgate.cancelar(motivo);
+  if (Estado permite cancelar
+  e dentro do prazo?) then ([Não])
+    |Aluno|
+    :Recebe erro HTTP 422
+    (transição não permitida);
+    stop
+  else ([Sim])
+    |Sistema (ResgateService / State)|
+    :Transita para **CANCELADO**,
+    invalida documento, estorna moedas
+    (ESTORNO_RESGATE) e notifica partes;
+    |Aluno|
+    :Visualiza saldo restaurado
+    e status Cancelado no extrato;
+    stop
+  endif
+
+case ( [Prazo expirado] )
+  |Agendador (Scheduler)|
+  :ResgateExpiracaoScheduler
+  executa verificação periódica;
+  |Sistema (ResgateService / State)|
+  :Busca resgates em AGUARDANDO_UTILIZACAO
+  com agora > dataValidade;
+  :AguardandoUtilizacaoState.expirar()
+  transita para **EXPIRADO**, invalida
+  documento e notifica aluno;
+  stop
+
+case ( [Confirmação presencial] )
+  |Empresa Parceira|
+  :Confere código do aluno e envia
+  PATCH /api/empresas/{id}/
+  resgates/{idResgate}/confirmar;
+  |Sistema (ResgateService / State)|
+  :AguardandoUtilizacaoState
+  .confirmar(codigo);
+  if (Empresa dona, código válido
+  e dentro do prazo?) then ([Não])
+    |Empresa Parceira|
+    :Recebe erro HTTP 422
+    (código inválido / vencido);
+    stop
+  else ([Sim])
+    |Sistema (ResgateService / State)|
+    :Transita para **CONFIRMADO**
+    e registra dataConfirmacao;
+    |Empresa Parceira|
+    :Entrega benefício ao aluno;
+    stop
+  endif
+endswitch
+
+@enduml
