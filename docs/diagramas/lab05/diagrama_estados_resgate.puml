@@ -1,0 +1,75 @@
+@startuml
+title Diagrama de Estados — Ciclo de Vida do Objeto Resgate (Func. 2.3 · Padrão State)
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 12
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam ArrowFontSize 11
+
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+  AttributeFontColor #334155
+  AttributeFontSize 11
+  StartColor #0F172A
+  EndColor #0F172A
+}
+
+state "Solicitado" as Solicitado #EFF6FF {
+  Solicitado : entry / debitarSaldo(aluno, custo)
+  Solicitado : entry / registrarTransacao(RESGATE)
+}
+
+state "Aguardando Utilização" as Aguardando #FEFCE8 {
+  Aguardando : entry / emitirDocumento(FactoryMethod)
+  Aguardando : entry / definirCodigoEValidade()
+  Aguardando : entry / enviarEmails(aluno, empresa)
+}
+
+state "Confirmado" as Confirmado #ECFDF5 {
+  Confirmado : entry / registrarDataConfirmacao()
+  Confirmado : entry / marcarDocumentoUtilizado()
+}
+
+state "Cancelado" as Cancelado #FEF2F2 {
+  Cancelado : entry / registrarMotivoCancelamento()
+  Cancelado : entry / estornarMoedas(aluno)
+  Cancelado : entry / registrarTransacao(ESTORNO_RESGATE)
+  Cancelado : entry / invalidarDocumento()
+}
+
+state "Expirado" as Expirado #F1F5F9 {
+  Expirado : entry / registrarDataExpiracao()
+  Expirado : entry / invalidarDocumento()
+  Expirado : entry / notificarAlunoExpiracao()
+}
+
+[*] --> Solicitado : solicitarResgate()\n[vantagem ativa && saldo >= custo]
+
+Solicitado --> Aguardando : emitirCupom()\n[documento emitido com sucesso]
+
+Solicitado --> Cancelado : cancelar(motivo)\n[falha na emissão || desistência]
+
+Aguardando --> Confirmado : confirmar(codigo)\n[empresa dona && codigo válido\n&& agora <= dataValidade]
+
+Aguardando --> Cancelado : cancelar(motivo)\n[aluno ou empresa dona\n&& agora <= dataValidade]\n/ notificarPartes()
+
+Aguardando --> Expirado : expirar()\n[agora > dataValidade]
+
+Confirmado --> [*]
+Cancelado --> [*]
+Expirado --> [*]
+
+note bottom of Confirmado
+  **Estados terminais (Confirmado, Cancelado, Expirado):**
+  Qualquer tentativa de transição inválida (ex.: retornar de
+  Confirmado para Solicitado ou confirmar um resgate Expirado)
+  é bloqueada pelo EstadoResgate atual e lança
+  RegraNegocioException (HTTP 422).
+end note
+
+@enduml

@@ -1,0 +1,86 @@
+@startuml
+title Diagrama de Estados — Ciclo de Vida do DocumentoResgate (Func. 2.4 · Padrão Factory Method)
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 12
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam ArrowFontSize 11
+
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+  AttributeFontColor #334155
+  AttributeFontSize 11
+  StartColor #0F172A
+  EndColor #0F172A
+}
+
+state "Em Criação" as EmCriacao #EFF6FF {
+  EmCriacao : entry / identificarCategoria(vantagem)
+  EmCriacao : entry / resolverCreator(DocumentoResgateRegistry)
+}
+
+state "Gerado" as Gerado #F5F3FF {
+  Gerado : entry / gerarCodigo(MOE-XXXXXXXX)
+  Gerado : entry / preencherDadosEspecificos(categoria)
+  Gerado : entry / vincularResgateEValidade()
+}
+
+state "Disponibilizado / Enviado" as Enviado #ECFDF5 {
+  Enviado : entry / formatarEmailsPolimorficos()
+  Enviado : entry / enviarOuSimularEmail(aluno, empresa)
+}
+
+state "Falha no Envio" as FalhaEnvio #FFF7ED {
+  FalhaEnvio : entry / registrarErroSmtpLog()
+  FalhaEnvio : do / aguardarReenvio(preservaTransacao)
+}
+
+state "Validado / Utilizado" as Utilizado #DCFCE7 {
+  Utilizado : entry / registrarBaixaPresencial()
+}
+
+state "Invalidado" as Invalidado #FEF2F2 {
+  Invalidado : entry / revogarCodigoResgate()
+}
+
+state "Expirado" as Expirado #F1F5F9 {
+  Expirado : entry / encerrarValidadeDocumento()
+}
+
+[*] --> EmCriacao : iniciarEmissao(resgate)
+
+EmCriacao --> Gerado : instanciarPorCategoria()\n[categoria suportada:\nRESTAURANTE | MENSALIDADE | PRODUTO]\n/ criarDocumento()
+
+Gerado --> Enviado : disponibilizarEmail()\n[SMTP ok || modo simulado]
+
+Gerado --> FalhaEnvio : disponibilizarEmail()\n[SMTP configurado && erro envio]
+
+FalhaEnvio --> Enviado : reenviarEmail()\n[envio ok && agora <= dataValidade]
+
+FalhaEnvio --> Invalidado : cancelarResgate()\n[resgate cancelado]
+
+FalhaEnvio --> Expirado : expirarPrazo()\n[agora > dataValidade]
+
+Enviado --> Utilizado : validarCodigo(codigo)\n[codigo confere && agora <= dataValidade]
+
+Enviado --> Invalidado : cancelarResgate()\n[resgate cancelado antes do uso]
+
+Enviado --> Expirado : expirarPrazo()\n[agora > dataValidade]
+
+Utilizado --> [*]
+Invalidado --> [*]
+Expirado --> [*]
+
+note right of FalhaEnvio
+  Alinhado à decisão arquitetural do EmailService:
+  falhas de SMTP não desfazem o resgate de moedas;
+  o documento permanece persistido para consulta
+  no extrato e permite reenvio posterior.
+end note
+
+@enduml
