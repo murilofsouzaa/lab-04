@@ -3,7 +3,7 @@
 Sistema para reconhecer o mérito estudantil com uma moeda virtual. Professores distribuem moedas aos alunos,
 e os alunos trocam as moedas por vantagens oferecidas por empresas parceiras.
 
-Laboratório 04 · Projeto de Software · PUC Minas. O enunciado está em [`docs/enunciado.pdf`](docs/enunciado.pdf).
+Laboratório 04 e 05 · Projeto / Laboratório de Desenvolvimento de Software · PUC Minas. Os enunciados estão em [`docs/enunciado.pdf`](docs/enunciado.pdf) (Lab 04) e [`docs/enunciado_lab05.pdf`](docs/enunciado_lab05.pdf) (Lab 05).
 
 ## Funcionalidades
 
@@ -32,8 +32,10 @@ backend/src/main/java/br/pucminas/moeda/
 ├── config/       Autenticação (interceptor), CORS, crédito semestral agendado e dados iniciais
 └── exception/    Exceções de negócio e tratamento global de erros
 frontend/src/     View: páginas por tipo de usuário (pages/) e componentes reutilizáveis (components/)
-docs/diagramas/   Diagramas de sequência e de visão geral de interação (Lab04S01)
-docs/acesso/      Gerador do PDF com o link do sistema e os logins
+docs/diagramas/        Diagramas de sequência e de visão geral de interação (Lab04S01)
+docs/diagramas/lab05/  Diagramas de estados e de visão geral em PlantUML/SVG (Lab05S01)
+docs/lab05s01_especificacao.md  Especificação arquitetural e justificativa GoF/GRASP (Lab05S01)
+docs/acesso/           Gerador do PDF com o link do sistema e os logins
 ```
 
 ## Como rodar localmente
@@ -150,6 +152,17 @@ Diferenças que devem entrar na próxima versão dos diagramas:
   `ProfessorRepository`, `AlunoRepository`, `VantagemRepository` e `TransacaoRepository`.
 - Os caminhos de erro não aparecem nos diagramas. Faltam fragmentos `alt` para saldo insuficiente (422),
   aluno ou vantagem inexistente (404), aluno de outra instituição (422) e motivo vazio (400).
+
+## Evolução — Release 3 (Lab05S01)
+
+A modelagem e a especificação arquitetural da Sprint `Lab05S01` (enunciado em [`docs/enunciado_lab05.pdf`](docs/enunciado_lab05.pdf)) estão documentadas em [`docs/lab05s01_especificacao.md`](docs/lab05s01_especificacao.md), contemplando as duas funcionalidades selecionadas:
+
+1. **Controle do ciclo de vida dos resgates (Seção 2.3)** — Padrão GoF **State** + padrões GRASP (*Information Expert*, *Polymorphism*, *Protected Variations*, *Controller*, *High Cohesion*, *Low Coupling*, *Pure Fabrication*):
+   - Diagrama de Estados (`Resgate`): [`docs/diagramas/lab05/diagrama_estados_resgate.svg`](docs/diagramas/lab05/diagrama_estados_resgate.svg) ([fonte PlantUML](docs/diagramas/lab05/diagrama_estados_resgate.puml))
+   - Diagrama de Visão Geral: [`docs/diagramas/lab05/diagrama_visao_geral_ciclo_resgates.svg`](docs/diagramas/lab05/diagrama_visao_geral_ciclo_resgates.svg) ([fonte PlantUML](docs/diagramas/lab05/diagrama_visao_geral_ciclo_resgates.puml))
+2. **Emissão de cupons e comprovantes de resgate (Seção 2.4)** — Padrão GoF **Factory Method** + padrões GRASP (*Creator*, *Polymorphism*, *Pure Fabrication*, *Protected Variations*, *Indirection*, *High Cohesion*, *Low Coupling*):
+   - Diagrama de Estados (`DocumentoResgate`): [`docs/diagramas/lab05/diagrama_estados_documento_resgate.svg`](docs/diagramas/lab05/diagrama_estados_documento_resgate.svg) ([fonte PlantUML](docs/diagramas/lab05/diagrama_estados_documento_resgate.puml))
+   - Diagrama de Visão Geral: [`docs/diagramas/lab05/diagrama_visao_geral_emissao_documentos.svg`](docs/diagramas/lab05/diagrama_visao_geral_emissao_documentos.svg) ([fonte PlantUML](docs/diagramas/lab05/diagrama_visao_geral_emissao_documentos.puml))
 
 ## Deploy (Lab04S02)
 
